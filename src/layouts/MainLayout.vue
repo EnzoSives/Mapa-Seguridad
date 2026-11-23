@@ -13,6 +13,9 @@
                                           <div class="text-subtitle1 q-mt-md">{{ authStore.user?.name }}</div>
                                           <div class="text-caption text-grey">{{ authStore.user?.rol }}</div>
                                           <q-separator class="q-my-md" />
+                                          <q-btn outline color="primary" label="Cambiar contraseña" no-caps size="sm"
+                                            v-close-popup @click="dialogoPassword = true"
+                                            class="full-width q-mb-sm" />
                                           <q-btn color="negative" label="Cerrar Sesión" push size="sm" v-close-popup
                                             @click="handleLogout" class="full-width" />
                                         </div>
@@ -232,6 +235,8 @@
                                     </div>
                                   </q-drawer>
 
+                                  <ChangePasswordDialog v-model="dialogoPassword" />
+
                                   <q-page-container>
                                     <router-view />
 
@@ -257,6 +262,7 @@ import { useAuthStore } from 'src/stores/authStore';
 import { useGisStore, EstadoCausa } from 'src/stores/gisStore';
 import { useQuasar } from 'quasar';
 import { DatePicker } from 'v-calendar';
+import ChangePasswordDialog from 'components/ChangePasswordDialog.vue';
 
 const router = useRouter();
 const route = useRoute();
@@ -265,6 +271,7 @@ const gisStore = useGisStore();
 const $q = useQuasar();
 
 const leftDrawerOpen = ref(false);
+const dialogoPassword = ref(false);
 const fechaInicio = ref<Date | null>(null);
 const fechaFin = ref<Date | null>(null);
 const fechaInicioInput = ref('');

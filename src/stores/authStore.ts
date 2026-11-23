@@ -9,6 +9,32 @@ export enum UserRole {
   Visor = 'visor',
 }
 
+// Lee el vencimiento (claim "exp", en segundos) del JWT. null si no se puede leer.
+function tokenExpMs(token: string | null): number | null {
+  if (!token) return null;
+  try {
+    const part = token.split('.')[1];
+    if (!part) return null;
+    const json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+    const { exp } = JSON.parse(json) as { exp?: number };
+    return typeof exp === 'number' ? exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+function tokenVigente(token: string | null): boolean {
+  const exp = tokenExpMs(token);
+  return !!token && exp !== null && exp > Date.now();
+}
+
+// Si el token guardado ya venció (la sesión dura 1 día), se descarta al arrancar
+const tokenInicial = localStorage.getItem('token');
+if (tokenInicial && !tokenVigente(tokenInicial)) {
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+}
+
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     token: localStorage.getItem('token') || null,
@@ -17,7 +43,8 @@ export const useAuthStore = defineStore('auth', {
   }),
 
   getters: {
-    isLoggedIn: (state) => !!state.token,
+    // Se re-evalúa en cada navegación; si el token venció, cuenta como sin sesión
+    isLoggedIn: (state) => tokenVigente(state.token),
 
     userRole: (state): UserRole | null => {
       return state.user?.rol || null;
@@ -79,6 +106,19 @@ export const useAuthStore = defineStore('auth', {
         console.error('Error en el login:', error);
         // <-- AÑADIR: Establece un mensaje de error amigable
         this.error = 'Usuario o contraseña incorrectos. Por favor, inténtalo de nuevo.';
+      }
+    },
+
+    // Devuelve null si salió bien, o el mensaje de error
+    async changePassword(currentPassword: string, newPassword: string): Promise<string | null> {
+      try {
+        await api.patch('/auth/change-password', { currentPassword, newPassword });
+        return null;
+      } catch (error) {
+        const data = (error as { response?: { data?: { message?: string | string[] } } }).response
+          ?.data;
+        const msg = Array.isArray(data?.message) ? data?.message[0] : data?.message;
+        return msg || 'No se pudo cambiar la contraseña. Inténtalo de nuevo.';
       }
     },
 
