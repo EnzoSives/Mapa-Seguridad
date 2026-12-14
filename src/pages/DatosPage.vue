@@ -98,6 +98,7 @@
 import { ref, onMounted, computed } from 'vue';
 import { useGisStore, type MarcadorSeg } from 'src/stores/gisStore';
 import { useAuthStore } from 'src/stores/authStore';
+import { escaparHtml } from 'src/utils/escaparHtml';
 import { useQuasar, date } from 'quasar'; // 🚀 CAMBIO 1: Importar 'date' de Quasar
 
 const $q = useQuasar();
@@ -381,7 +382,7 @@ function imprimirTabla() {
 
 // Generar HTML para impresión
 function generarHTMLParaImpresion(): string {
-  const filas = filasFiltradas.value;
+  const filas = escaparHtml(filasFiltradas.value);
 
   let html = `
     <!DOCTYPE html>
@@ -456,10 +457,10 @@ function generarHTMLParaImpresion(): string {
       html += `<p>Fecha hasta: ${formatDisplayDate(filtroFechaHasta.value)}</p>`;
     }
     if (filtroTipoDelito.value) {
-      html += `<p>Tipo de delito: ${filtroTipoDelito.value}</p>`;
+      html += `<p>Tipo de delito: ${escaparHtml(filtroTipoDelito.value)}</p>`;
     }
     if (filtroImputado.value) {
-      html += `<p>Imputado: ${filtroImputado.value}</p>`;
+      html += `<p>Imputado: ${escaparHtml(filtroImputado.value)}</p>`;
     }
     html += '</div>';
   }

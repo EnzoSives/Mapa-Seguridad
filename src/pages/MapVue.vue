@@ -327,6 +327,7 @@
 import { computed, ref, onMounted, onUnmounted, watch, type Ref } from 'vue';
 import { useGisStore, type MarcadorSeg, type Delito, type Delincuente, EstadoCausa } from 'src/stores/gisStore';
 import { useAuthStore } from 'src/stores/authStore';
+import { escaparHtml } from 'src/utils/escaparHtml';
 import { useQuasar } from 'quasar';
 import Map from 'ol/Map';
 import View from 'ol/View';
@@ -1067,7 +1068,7 @@ async function eliminarMarcador() {
 function imprimirCard() {
   if (!gisStore.marcadorSeleccionado) return;
 
-  const marcador = gisStore.marcadorSeleccionado;
+  const marcador = escaparHtml(gisStore.marcadorSeleccionado);
 
   // Crear contenido HTML para imprimir
   let contenido = `
