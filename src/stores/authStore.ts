@@ -105,7 +105,10 @@ export const useAuthStore = defineStore('auth', {
       } catch (error) {
         console.error('Error en el login:', error);
         // <-- AÑADIR: Establece un mensaje de error amigable
-        this.error = 'Usuario o contraseña incorrectos. Por favor, inténtalo de nuevo.';
+        this.error =
+          (error as { response?: { status?: number } }).response?.status === 429
+            ? 'Demasiados intentos fallidos. Esperá 15 minutos y volvé a probar.'
+            : 'Usuario o contraseña incorrectos. Por favor, inténtalo de nuevo.';
       }
     },
 
