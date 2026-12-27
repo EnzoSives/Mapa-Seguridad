@@ -8,7 +8,8 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: '', component: () => import('pages/MapVue.vue') },
       { path: 'datos', component: () => import('pages/DatosPage.vue') },
-      { path: 'charts', component: () => import('pages/ChartsPage.vue') }
+      { path: 'charts', component: () => import('pages/ChartsPage.vue') },
+      { path: 'ayuda', component: () => import('pages/AyudaPage.vue') },
     ],
   },
    {

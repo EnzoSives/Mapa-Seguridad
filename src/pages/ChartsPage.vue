@@ -1,11 +1,17 @@
 <template>
-    <q-page padding>
+    <q-page padding class="charts-page">
+        <div class="charts-contenido">
+        <div class="page-header">
+            <h4 class="text-h5 text-weight-bold q-ma-none">Gráficos</h4>
+            <div class="text-body2 text-grey-6">Estadísticas de {{ gisStore.marcadores.length }} registros</div>
+        </div>
+
         <div v-if="mounted" class="row q-col-gutter-sm">
             <div class="col-12 col-md-6 col-lg-4">
-                <q-card class="chart-card">
+                <q-card flat bordered class="chart-card">
                     <q-card-section>
                         <div class="chart-header row items-center justify-between">
-                            <div class="text-h6">Marcadores por mes</div>
+                            <div class="text-subtitle1 text-weight-bold">Marcadores por mes</div>
                             <div class="chart-actions row q-gutter-xs">
                                 <q-btn dense flat round icon="download" @click="descargarGrafico('chart-marcadores-por-mes', 'marcadores-por-mes')"
                                     :aria-label="'Descargar gráfico marcadores por mes'" />
@@ -17,10 +23,10 @@
             </div>
 
             <div class="col-12 col-md-6 col-lg-4">
-                <q-card class="chart-card">
+                <q-card flat bordered class="chart-card">
                     <q-card-section>
                         <div class="chart-header row items-center justify-between">
-                            <div class="text-h6">Marcadores por barrio</div>
+                            <div class="text-subtitle1 text-weight-bold">Marcadores por barrio</div>
                             <div class="chart-actions row q-gutter-xs">
                                 <q-btn dense flat round icon="download" @click="descargarGrafico('chart-marcadores-por-barrio', 'marcadores-por-barrio')"
                                     :aria-label="'Descargar gráfico marcadores por barrio'" />
@@ -32,10 +38,10 @@
             </div>
 
             <div class="col-12 col-md-6 col-lg-4">
-                <q-card class="chart-card">
+                <q-card flat bordered class="chart-card">
                     <q-card-section>
                         <div class="chart-header row items-center justify-between">
-                            <div class="text-h6">Participación por barrio (Top 5)</div>
+                            <div class="text-subtitle1 text-weight-bold">Participación por barrio (Top 5)</div>
                             <div class="chart-actions row q-gutter-xs">
                                 <q-btn dense flat round icon="download" @click="descargarGrafico('chart-radial-barrio', 'participacion-por-barrio')"
                                     :aria-label="'Descargar gráfico radial por barrio'" />
@@ -47,10 +53,10 @@
             </div>
 
             <div class="col-12 col-md-6 col-lg-4">
-                <q-card class="chart-card">
+                <q-card flat bordered class="chart-card">
                     <q-card-section>
                         <div class="chart-header row items-center justify-between">
-                            <div class="text-h6">Distribución por tipo de delito</div>
+                            <div class="text-subtitle1 text-weight-bold">Distribución por tipo de delito</div>
                             <div class="chart-actions row q-gutter-xs">
                                 <q-btn dense flat round icon="download" @click="descargarGrafico('chart-delitos-pie', 'distribucion-delitos')"
                                     :aria-label="'Descargar gráfico de delitos'" />
@@ -62,10 +68,10 @@
             </div>
 
             <div class="col-12 col-md-6 col-lg-4">
-                <q-card class="chart-card">
+                <q-card flat bordered class="chart-card">
                     <q-card-section>
                         <div class="chart-header row items-center justify-between">
-                            <div class="text-h6">Marcadores por fecha</div>
+                            <div class="text-subtitle1 text-weight-bold">Marcadores por fecha</div>
                             <div class="chart-actions row q-gutter-xs">
                                 <q-btn dense flat round icon="download" @click="descargarGrafico('chart-marcadores-por-fecha', 'marcadores-por-fecha')"
                                     :aria-label="'Descargar gráfico marcadores por fecha'" />
@@ -77,10 +83,10 @@
             </div>
 
             <div class="col-12 col-md-6 col-lg-4">
-                <q-card class="chart-card">
+                <q-card flat bordered class="chart-card">
                     <q-card-section>
                         <div class="chart-header row items-center justify-between">
-                            <div class="text-h6">Marcadores mensuales y acumulados</div>
+                            <div class="text-subtitle1 text-weight-bold">Marcadores mensuales y acumulados</div>
                             <div class="chart-actions row q-gutter-xs">
                                 <q-btn dense flat round icon="download" @click="descargarGrafico('chart-mensual-total', 'marcadores-mensuales-acumulado')"
                                     :aria-label="'Descargar gráfico mensual/acumulado'" />
@@ -94,6 +100,7 @@
 
         <div v-else class="fullscreen flex flex-center">
             <q-spinner-dots color="primary" size="2em" />
+        </div>
         </div>
 
     </q-page>
@@ -160,7 +167,17 @@ const descargarGrafico = async (chartId: string, filename: string) => {
 
 <style scoped>
 /* El fondo ahora se controla mejor desde q-page-container o layout */
+.charts-contenido {
+    max-width: 1500px;
+    margin: 0 auto;
+}
+
+.page-header {
+    margin: 8px 4px 16px;
+}
+
 .chart-card {
+    background: var(--app-surface);
     height: 100%;
     min-height: 300px;
 }

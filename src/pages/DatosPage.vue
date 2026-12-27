@@ -1,65 +1,70 @@
 // src/pages/DatosPage.vue
 <template>
-  <q-page padding>
-    <div class="q-pa-md">
-      <!-- Sección de Filtros -->
-      <q-card flat bordered class="q-mb-md">
-        <q-card-section>
-          <div class="text-h6 q-mb-md">Filtros</div>
-          <div class="row q-col-gutter-md">
-            <!-- Filtro de Fecha Desde -->
-            <div class="col-12 col-sm-6 col-md-3">
-              <q-input v-model="filtroFechaDesde" label="Fecha Desde" outlined dense type="date" clearable />
-            </div>
-
-            <!-- Filtro de Fecha Hasta -->
-            <div class="col-12 col-sm-6 col-md-3">
-              <q-input v-model="filtroFechaHasta" label="Fecha Hasta" outlined dense type="date" clearable />
-            </div>
-
-            <!-- Filtro de Tipo de Delito -->
-            <div class="col-12 col-sm-6 col-md-3">
-              <q-select v-model="filtroTipoDelito" label="Tipo de Delito" outlined dense :options="tiposDeDelito"
-                clearable use-input input-debounce="0" @filter="filtrarTiposDelito" />
-            </div>
-
-            <!-- Filtro de Imputado -->
-            <div class="col-12 col-sm-6 col-md-3">
-              <q-select v-model="filtroImputado" label="Imputado" outlined dense :options="imputadosOptions" clearable
-                use-input input-debounce="0" @filter="filtrarImputados" />
-            </div>
-
-            <!-- Botones de Acción -->
-            <div class="col-12 col-sm-6 col-md-3 flex items-center q-gutter-sm">
-              <q-btn label="Aplicar" color="primary" @click="aplicarFiltros" unelevated />
-              <q-btn label="Limpiar" color="secondary" @click="limpiarFiltros" outline />
-            </div>
+  <q-page padding class="datos-page">
+    <div class="datos-contenido">
+      <!-- Título, contador y acciones -->
+      <div class="page-header row items-center justify-between">
+        <div>
+          <h4 class="text-h5 text-weight-bold q-ma-none">Datos cargados</h4>
+          <div class="text-body2 text-grey-6" aria-live="polite">
+            <template v-if="filasFiltradas.length !== gisStore.marcadores.length">
+              {{ filasFiltradas.length }} de {{ gisStore.marcadores.length }} registros
+            </template>
+            <template v-else>{{ gisStore.marcadores.length }} registros</template>
           </div>
-        </q-card-section>
-      </q-card>
+        </div>
+        <div class="row items-center">
+          <q-btn v-if="authStore.canPrint" unelevated color="primary" icon="print"
+            :label="$q.screen.gt.xs ? 'Imprimir' : undefined" aria-label="Imprimir resultados" no-caps
+            @click="imprimirTabla" />
+        </div>
+      </div>
 
-      <!-- Tabla -->
-      <q-table :rows="filasFiltradas" :columns="columns" row-key="id" :loading="cargando">
-        <template v-slot:top>
-          <div class="col-12 row items-center q-gutter-md">
-            <div class="text-h6">Datos Cargados</div>
-            <q-space />
-            <q-input v-model="busquedaGeneral" outlined dense clearable placeholder="Buscar..."
-              style="min-width: 300px">
+      <!-- Búsqueda y filtros -->
+      <q-card flat bordered class="filters-card">
+        <div class="row q-col-gutter-sm items-center">
+          <div class="col-12 col-md-4">
+            <q-input v-model="busquedaGeneral" outlined dense clearable placeholder="Buscar nombre, DNI, dirección, barrio, IPP..."
+              class="full-width">
               <template v-slot:prepend>
                 <q-icon name="search" />
               </template>
             </q-input>
-            <q-btn v-if="authStore.canPrint" color="primary" icon="print" label="Imprimir" @click="imprimirTabla"
-              unelevated />
           </div>
-        </template>
+          <div class="col-6 col-md-2">
+            <q-input v-model="filtroFechaDesde" label="Fecha desde" outlined dense type="date" clearable stack-label />
+          </div>
+          <div class="col-6 col-md-2">
+            <q-input v-model="filtroFechaHasta" label="Fecha hasta" outlined dense type="date" clearable stack-label />
+          </div>
+          <div class="col-6 col-md-2">
+            <q-select v-model="filtroTipoDelito" label="Tipo de delito" outlined dense :options="tiposDeDelito"
+              clearable use-input input-debounce="0" @filter="filtrarTiposDelito" />
+          </div>
+          <div class="col-6 col-md-2">
+            <q-select v-model="filtroImputado" label="Imputado" outlined dense :options="imputadosOptions" clearable
+              use-input input-debounce="0" @filter="filtrarImputados" />
+          </div>
+        </div>
+        <div class="row q-gutter-sm q-mt-xs">
+          <q-btn label="Aplicar" color="primary" no-caps unelevated @click="aplicarFiltros" />
+          <q-btn label="Limpiar" color="primary" no-caps outline @click="limpiarFiltros" />
+        </div>
+      </q-card>
 
+      <!-- Tabla -->
+      <q-table :rows="filasFiltradas" :columns="columns" row-key="id" :loading="cargando" flat bordered dense
+        class="datos-tabla" no-data-label="No hay registros que coincidan con los filtros">
         <template v-slot:body-cell-acciones="props">
           <q-td :props="props">
-            <q-btn v-if="authStore.canEdit" icon="edit" flat round dense @click="abrirModalEdicion(props.row)" />
-            <q-btn v-if="authStore.canDelete" icon="delete" flat round dense @click="confirmarEliminar(props.row)"
-              class="q-ml-sm" />
+            <q-btn v-if="authStore.canEdit" icon="edit" flat round dense color="primary"
+              aria-label="Editar" @click="abrirModalEdicion(props.row)">
+              <q-tooltip>Editar</q-tooltip>
+            </q-btn>
+            <q-btn v-if="authStore.canDelete" icon="delete" flat round dense color="negative" aria-label="Eliminar"
+              @click="confirmarEliminar(props.row)" class="q-ml-sm">
+              <q-tooltip>Eliminar</q-tooltip>
+            </q-btn>
           </q-td>
         </template>
       </q-table>
@@ -67,9 +72,10 @@
 
     <q-dialog v-model="modalVisible" position="right" full-height no-shadow>
       <q-card class="modal-right-panel">
-        <q-card-section class="q-pa-md">
-          <q-btn icon="close" flat round dense class="absolute-top-right q-ma-sm" @click="cerrarModal" />
-          <div class="text-h6">Editar Marcador</div>
+        <q-card-section class="modal-header q-pa-md">
+          <q-btn icon="close" flat round dense color="white" class="absolute-top-right q-ma-sm" aria-label="Cerrar"
+            @click="cerrarModal" />
+          <div class="text-h6 text-weight-bold">Editar marcador</div>
         </q-card-section>
         <q-card-section class="scroll q-pa-md">
           <q-input v-model="nuevoMarcador.nombre" label="Nombre" outlined class="q-mb-md" />
@@ -86,8 +92,8 @@
           <q-input v-model="nuevoMarcador.notas" label="Notas" type="textarea" outlined class="q-mb-md" />
         </q-card-section>
         <q-card-actions align="right" class="q-pa-md">
-          <q-btn label="Cancelar" color="negative" @click="cerrarModal" />
-          <q-btn label="Guardar" color="positive" @click="guardarMarcador" />
+          <q-btn label="Cancelar" flat no-caps @click="cerrarModal" />
+          <q-btn label="Guardar" color="primary" unelevated no-caps icon="save" @click="guardarMarcador" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -640,7 +646,34 @@ const columns = [
   width: 400px;
   max-width: 100%;
   border-radius: 0;
-  box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+  box-shadow: var(--app-shadow-lg);
+  background: var(--app-surface);
+  color: var(--app-text);
+}
+
+.modal-header {
+  color: #fff;
+  background: linear-gradient(135deg, #153257, #1b5590);
+}
+
+.datos-contenido {
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+.page-header {
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.filters-card {
+  padding: 12px;
+  margin-bottom: 16px;
+  background: var(--app-surface);
+}
+
+.datos-tabla {
+  background: var(--app-surface);
 }
 </style>
 

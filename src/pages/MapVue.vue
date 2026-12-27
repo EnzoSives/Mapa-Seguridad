@@ -18,6 +18,10 @@
           <div class="ficha-nombre">{{ marcador.nombre }} {{ marcador.apellido }}</div>
           <div class="ficha-dni">DNI {{ marcador.dni || '—' }}</div>
         </div>
+        <q-btn flat dense round size="sm" icon="help_outline" color="white" aria-label="Cómo usar esta ficha"
+          @click="iniciarTutorial('ficha')">
+          <q-tooltip>Cómo usar esta ficha</q-tooltip>
+        </q-btn>
         <q-btn flat dense round size="sm" icon="close" color="white" aria-label="Cerrar ficha"
           @click="gisStore.cerrarInfo" />
       </header>
@@ -328,6 +332,7 @@ import { computed, ref, onMounted, onUnmounted, watch, type Ref } from 'vue';
 import { useGisStore, type MarcadorSeg, type Delito, type Delincuente, EstadoCausa } from 'src/stores/gisStore';
 import { useAuthStore } from 'src/stores/authStore';
 import { escaparHtml } from 'src/utils/escaparHtml';
+import { iniciarTutorial } from 'src/utils/tutoriales';
 import { useQuasar } from 'quasar';
 import Map from 'ol/Map';
 import View from 'ol/View';
@@ -1315,9 +1320,11 @@ function imprimirCard() {
   flex-direction: column;
   width: 340px;
   max-height: 82%;
-  background: #fff;
+  background: var(--app-surface);
+  color: var(--app-text);
+  border: 1px solid var(--app-border);
   border-radius: 14px;
-  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.18);
+  box-shadow: var(--app-shadow-lg);
   overflow: hidden;
 }
 
@@ -1327,7 +1334,7 @@ function imprimirCard() {
   align-items: center;
   gap: 11px;
   padding: 14px 12px 14px 16px;
-  background: #1976d2;
+  background: linear-gradient(135deg, #153257, #1b5590);
   color: #fff;
 }
 
@@ -1340,7 +1347,7 @@ function imprimirCard() {
   height: 40px;
   border-radius: 50%;
   background: #fff;
-  color: #1976d2;
+  color: #1565c0;
   font-size: 0.85rem;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -1450,7 +1457,7 @@ function imprimirCard() {
 .dato__valor {
   font-size: 0.85rem;
   line-height: 1.35;
-  color: #1e293b;
+  color: var(--app-text);
   word-break: break-word;
 }
 
@@ -1548,13 +1555,13 @@ function imprimirCard() {
 .lista__titulo {
   font-size: 0.85rem;
   font-weight: 600;
-  color: #1e293b;
+  color: var(--app-text);
 }
 
 .lista__meta {
   margin-top: 1px;
   font-size: 0.72rem;
-  color: #64748b;
+  color: var(--app-muted);
 }
 
 .ficha-notas {
@@ -1574,7 +1581,7 @@ function imprimirCard() {
   align-items: center;
   gap: 7px;
   padding: 10px 12px;
-  background: #f1f5f9;
+  background: var(--app-head);
 }
 
 /* ── Drawer de alta / edición ── */
@@ -1584,7 +1591,7 @@ function imprimirCard() {
 
 .form-topbar {
   padding: 14px 12px 14px 16px;
-  background: #1976d2;
+  background: linear-gradient(135deg, #153257, #1b5590);
   color: #fff;
 }
 
@@ -1640,14 +1647,14 @@ function imprimirCard() {
 
 .campo :deep(.q-field__control) {
   border-radius: 8px;
-  background: #fff;
+  background: var(--app-surface);
 }
 
 /* Bloques repetibles de delito e imputado */
 .bloque {
   margin-bottom: 8px;
   padding: 10px 12px 12px;
-  background: #f1f5f9;
+  background: var(--app-head);
   border-radius: 10px;
 }
 
@@ -1661,12 +1668,12 @@ function imprimirCard() {
 .bloque__titulo {
   font-size: 0.78rem;
   font-weight: 600;
-  color: #334155;
+  color: var(--app-text);
 }
 
 .bloque__meta {
   font-size: 0.74rem;
-  color: #64748b;
+  color: var(--app-muted);
 }
 
 /* Botón de agregar ítem */
@@ -1676,7 +1683,7 @@ function imprimirCard() {
   background: transparent;
   border: 1.5px dashed #cbd5e1;
   border-radius: 9px;
-  color: #475569;
+  color: var(--app-muted);
   font-size: 0.78rem;
   font-weight: 600;
   font-family: inherit;
@@ -1685,7 +1692,7 @@ function imprimirCard() {
 }
 
 .btn-agregar:hover {
-  background: #f8fafc;
+  background: var(--app-hover);
   border-color: #1976d2;
   color: #1976d2;
 }
@@ -1694,7 +1701,7 @@ function imprimirCard() {
   display: flex;
   gap: 8px;
   padding: 11px 12px;
-  background: #f1f5f9;
+  background: var(--app-head);
 }
 
 /* Sistema de botones: misma altura y radio, jerarquía por color de fondo */
@@ -1719,13 +1726,13 @@ function imprimirCard() {
 /* Secundario neutro (imprimir) */
 .app-btn--neutro {
   padding: 0 9px;
-  background: #e2e8f0;
-  color: #475569;
+  background: var(--app-border);
+  color: var(--app-muted);
 }
 
 .app-btn--neutro:hover {
-  background: #cbd5e1;
-  color: #0f172a;
+  background: var(--app-hover);
+  color: var(--app-text);
 }
 
 /* Destructivo, en tono suave para no competir con la acción principal */
@@ -1862,5 +1869,33 @@ function imprimirCard() {
     page-break-after: avoid !important;
     page-break-inside: avoid !important;
   }
+}
+
+/* ── Modo oscuro: fondos claros fijos de las tarjetas de la ficha ── */
+body.body--dark .lista__item--delito {
+  background: rgba(225, 29, 72, 0.18);
+}
+
+body.body--dark .lista__item--imputado {
+  background: rgba(79, 70, 229, 0.24);
+}
+
+body.body--dark .ficha-notas {
+  background: rgba(217, 119, 6, 0.2);
+  color: #fde68a;
+}
+
+body.body--dark .app-btn--peligro {
+  background: rgba(220, 38, 38, 0.2);
+  color: #fca5a5;
+}
+
+body.body--dark .app-btn--peligro:hover {
+  background: rgba(220, 38, 38, 0.32);
+  color: #fecaca;
+}
+
+body.body--dark .ficha-body::-webkit-scrollbar-thumb {
+  background: #3a4659;
 }
 </style>

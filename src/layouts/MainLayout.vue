@@ -1,62 +1,106 @@
                               <template>
                                 <q-layout view="lHh Lpr lFf">
-                                  <q-header elevated class="bg-primary text-white">
-                                    <q-toolbar>
-                                      <q-btn flat dense round icon="menu" aria-label="Menu" @click="toggleLeftDrawer" />
-                                      <q-toolbar-title>
-                                        Mapa del Delito
+                                  <q-header bordered class="app-header"
+                                    :class="$q.dark.isActive ? 'bg-dark text-white' : 'bg-white text-grey-9'">
+                                    <q-toolbar class="q-px-md" style="min-height: 56px">
+                                      <q-btn flat dense round icon="menu" aria-label="Menú" data-tour="menu"
+                                        @click="toggleLeftDrawer" />
+                                      <q-toolbar-title class="row items-center no-wrap">
+                                        <q-icon name="map" color="primary" size="24px" class="q-mr-sm" />
+                                        <span class="text-weight-bold">Mapa del Delito</span>
                                       </q-toolbar-title>
-                                      <q-space />
-                                      <q-btn-dropdown v-if="authStore.isLoggedIn" flat dense icon="account_circle">
-                                        <div class="q-pa-md text-center" style="min-width: 200px;">
-                                          <q-avatar size="72px" color="primary" text-color="white" icon="person" />
-                                          <div class="text-subtitle1 q-mt-md">{{ authStore.user?.name }}</div>
-                                          <div class="text-caption text-grey">{{ authStore.user?.rol }}</div>
-                                          <q-separator class="q-my-md" />
-                                          <q-btn outline color="primary" label="Cambiar contraseña" no-caps size="sm"
-                                            v-close-popup @click="dialogoPassword = true"
-                                            class="full-width q-mb-sm" />
-                                          <q-btn color="negative" label="Cerrar Sesión" push size="sm" v-close-popup
-                                            @click="handleLogout" class="full-width" />
-                                        </div>
+
+                                      <!-- Ayuda y tutoriales -->
+                                      <q-btn flat round dense icon="help_outline" aria-label="Ayuda" data-tour="ayuda">
+                                        <q-tooltip>Ayuda</q-tooltip>
+                                        <q-menu auto-close>
+                                          <q-list style="min-width: 240px">
+                                            <q-item v-if="tutorialPantalla" clickable
+                                              @click="iniciarTutorial(tutorialPantalla.id)">
+                                              <q-item-section avatar><q-icon name="play_circle_outline" /></q-item-section>
+                                              <q-item-section>
+                                                <q-item-label>Recorrido de esta pantalla</q-item-label>
+                                                <q-item-label caption>{{ tutorialPantalla.titulo }}</q-item-label>
+                                              </q-item-section>
+                                            </q-item>
+                                            <q-item clickable @click="iniciarTutorial('cuenta')">
+                                              <q-item-section avatar><q-icon name="account_circle" /></q-item-section>
+                                              <q-item-section>
+                                                <q-item-label>Cómo usar tu cuenta</q-item-label>
+                                              </q-item-section>
+                                            </q-item>
+                                            <q-separator />
+                                            <q-item clickable @click="router.push('/ayuda')">
+                                              <q-item-section avatar><q-icon name="menu_book" /></q-item-section>
+                                              <q-item-section>
+                                                <q-item-label>Centro de ayuda</q-item-label>
+                                              </q-item-section>
+                                            </q-item>
+                                          </q-list>
+                                        </q-menu>
+                                      </q-btn>
+
+                                      <!-- Modo claro/oscuro -->
+                                      <q-btn flat round dense data-tour="tema"
+                                        :icon="$q.dark.isActive ? 'light_mode' : 'dark_mode'"
+                                        @click="$q.dark.toggle()">
+                                        <q-tooltip>{{ $q.dark.isActive ? 'Modo claro' : 'Modo oscuro' }}</q-tooltip>
+                                      </q-btn>
+
+                                      <!-- Menú de usuario -->
+                                      <q-btn-dropdown v-if="authStore.isLoggedIn" flat no-caps dense
+                                        class="q-ml-sm user-menu" data-tour="usuario">
+                                        <template #label>
+                                          <q-avatar color="primary" text-color="white" size="30px" class="q-mr-sm">
+                                            {{ userInitial }}
+                                          </q-avatar>
+                                          <div class="column items-start gt-xs">
+                                            <span class="text-body2 text-weight-medium lh-tight">{{ authStore.user?.name }}</span>
+                                            <span class="text-caption text-grey-6 lh-tight">{{ userRol }}</span>
+                                          </div>
+                                        </template>
+                                        <q-list style="min-width: 210px">
+                                          <q-item clickable v-close-popup @click="dialogoPassword = true">
+                                            <q-item-section avatar>
+                                              <q-icon name="lock_reset" />
+                                            </q-item-section>
+                                            <q-item-section>
+                                              <q-item-label>Cambiar contraseña</q-item-label>
+                                            </q-item-section>
+                                          </q-item>
+                                          <q-separator />
+                                          <q-item clickable v-close-popup @click="handleLogout">
+                                            <q-item-section avatar>
+                                              <q-icon name="logout" color="negative" />
+                                            </q-item-section>
+                                            <q-item-section>
+                                              <q-item-label>Cerrar sesión</q-item-label>
+                                            </q-item-section>
+                                          </q-item>
+                                        </q-list>
                                       </q-btn-dropdown>
                                     </q-toolbar>
                                   </q-header>
 
-                                  <q-drawer v-model="leftDrawerOpen" bordered>
-                                    <q-list>
-                                      <q-item-label header>Menú</q-item-label>
-                                      <q-item clickable to="/">
+                                  <q-drawer v-model="leftDrawerOpen" bordered :width="264">
+                                    <div class="drawer-brand row items-center no-wrap q-pa-md">
+                                      <q-avatar color="primary" text-color="white" icon="map" size="40px" class="q-mr-md" />
+                                      <div class="text-subtitle1 text-weight-bold lh-tight">Mapa del Delito</div>
+                                    </div>
+
+                                    <q-separator />
+
+                                    <q-list padding class="nav-list">
+                                      <q-item-label header class="nav-label">Navegación</q-item-label>
+                                      <q-item v-for="item in navItems" :key="item.path" clickable v-ripple
+                                        :active="route.path === item.path" active-class="nav-active" class="nav-item"
+                                        @click="router.push(item.path)">
                                         <q-item-section avatar>
-                                          <q-icon name="map" />
+                                          <q-icon :name="item.icon" />
                                         </q-item-section>
                                         <q-item-section>
-                                          <q-item-label>Mapa</q-item-label>
-                                        </q-item-section>
-                                      </q-item>
-                                      <q-item clickable to="/datos">
-                                        <q-item-section avatar>
-                                          <q-icon name="list" />
-                                        </q-item-section>
-                                        <q-item-section>
-                                          <q-item-label>Datos</q-item-label>
-                                        </q-item-section>
-                                      </q-item>
-                                      <q-item clickable to="/charts">
-                                        <q-item-section avatar>
-                                          <q-icon name="insights" />
-                                        </q-item-section>
-                                        <q-item-section>
-                                          <q-item-label>Gráficos</q-item-label>
-                                        </q-item-section>
-                                      </q-item>
-                                      <q-separator />
-                                      <q-item clickable @click="handleLogout">
-                                        <q-item-section avatar>
-                                          <q-icon name="logout" />
-                                        </q-item-section>
-                                        <q-item-section>
-                                          <q-item-label>Cerrar Sesión</q-item-label>
+                                          <q-item-label>{{ item.label }}</q-item-label>
+                                          <q-item-label caption>{{ item.caption }}</q-item-label>
                                         </q-item-section>
                                       </q-item>
                                     </q-list>
@@ -240,6 +284,13 @@
                                   <q-page-container>
                                     <router-view />
 
+                                    <!-- Selector de año y cantidad de hechos sobre el mapa -->
+                                    <div v-if="route.path === '/'" class="year-filter-control">
+                                      <SelectorAnio :model-value="añoFiltro" :opciones="opcionesAñoConTodos"
+                                        :cantidad="gisStore.marcadores.length" :cargando="cargandoAnio"
+                                        @update:model-value="cambiarAñoDesdeBarra" />
+                                    </div>
+
                                     <!-- Pestaña anclada al borde: acceso permanente a los filtros -->
                                     <button v-if="route.path === '/'" class="filtros-handle"
                                       :class="{ 'is-hidden': drawerFiltros }" aria-label="Abrir filtros"
@@ -256,13 +307,15 @@
                               </template>
 
 <script setup lang="ts">
-import { ref, watch, computed, onMounted } from 'vue';
+import { ref, watch, computed, onMounted, onBeforeUnmount } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from 'src/stores/authStore';
 import { useGisStore, EstadoCausa } from 'src/stores/gisStore';
 import { useQuasar } from 'quasar';
 import { DatePicker } from 'v-calendar';
 import ChangePasswordDialog from 'components/ChangePasswordDialog.vue';
+import SelectorAnio from 'components/SelectorAnio.vue';
+import { iniciarAutomatico, iniciarTutorial, tutorialDeRuta } from 'src/utils/tutoriales';
 
 const router = useRouter();
 const route = useRoute();
@@ -271,6 +324,19 @@ const gisStore = useGisStore();
 const $q = useQuasar();
 
 const leftDrawerOpen = ref(false);
+
+const navItems = [
+  { path: '/', label: 'Mapa', caption: 'Mapa de delitos y filtros', icon: 'map' },
+  { path: '/datos', label: 'Datos', caption: 'Registros y búsqueda', icon: 'table_rows' },
+  { path: '/charts', label: 'Gráficos', caption: 'Métricas y estadísticas', icon: 'insights' },
+  { path: '/ayuda', label: 'Ayuda', caption: 'Tutoriales y guías', icon: 'help_outline' },
+];
+
+const userInitial = computed(() => String(authStore.user?.name ?? '?').charAt(0).toUpperCase());
+const userRol = computed(() => {
+  const rol = String(authStore.user?.rol ?? '');
+  return rol ? rol.charAt(0).toUpperCase() + rol.slice(1) : '';
+});
 const dialogoPassword = ref(false);
 const fechaInicio = ref<Date | null>(null);
 const fechaFin = ref<Date | null>(null);
@@ -493,6 +559,33 @@ onMounted(async () => {
   await gisStore.filtrarMarcadoresPorAño(AÑO_POR_DEFECTO);
   filtrosAplicados.value = { ...SIN_FILTROS, anio: AÑO_POR_DEFECTO };
 });
+
+// Recorrido de la pantalla actual: se ofrece desde el botón de ayuda y,
+// la primera vez que la persona entra, se muestra solo.
+const tutorialPantalla = computed(() => tutorialDeRuta(route.path));
+let temporizadorTutorial: ReturnType<typeof setTimeout> | undefined;
+watch(
+  () => route.path,
+  (path) => {
+    clearTimeout(temporizadorTutorial);
+    // Esperar a que la pantalla termine de dibujarse
+    temporizadorTutorial = setTimeout(() => {
+      if (route.path === path) iniciarAutomatico(path);
+    }, 1200);
+  },
+  { immediate: true }
+);
+onBeforeUnmount(() => clearTimeout(temporizadorTutorial));
+
+const cargandoAnio = ref(false);
+const cambiarAñoDesdeBarra = async (valor: number | null) => {
+  cargandoAnio.value = true;
+  try {
+    await seleccionarAño(valor);
+  } finally {
+    cargandoAnio.value = false;
+  }
+};
 
 const toggleLeftDrawer = () => {
   leftDrawerOpen.value = !leftDrawerOpen.value;
@@ -723,9 +816,9 @@ const imprimirMapa = () => {
   align-items: center;
   gap: 8px;
   padding: 16px 9px;
-  background: #fff;
-  color: #475569;
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  background: var(--app-surface);
+  color: var(--app-muted);
+  border: 1px solid var(--app-border);
   border-right: none;
   border-radius: 10px 0 0 10px;
   box-shadow: -2px 0 14px rgba(15, 23, 42, 0.1);
@@ -774,14 +867,14 @@ const imprimirMapa = () => {
 
 .filtros-topbar {
   padding: 14px 16px;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.07);
+  border-bottom: 1px solid var(--app-border);
 }
 
 .filtros-titulo {
   font-size: 1rem;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: #0f172a;
+  color: var(--app-text);
 }
 
 .filtros-body {
@@ -790,7 +883,7 @@ const imprimirMapa = () => {
 
 .filtros-seccion {
   padding: 16px 0;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  border-bottom: 1px solid var(--app-border);
 }
 
 .filtros-seccion:last-child {
@@ -821,8 +914,8 @@ const imprimirMapa = () => {
 
 .opcion-btn {
   padding: 7px 4px;
-  background: #f1f5f9;
-  color: #475569;
+  background: var(--app-head);
+  color: var(--app-muted);
   border: none;
   border-radius: 8px;
   font-size: 0.78rem;
@@ -834,8 +927,8 @@ const imprimirMapa = () => {
 }
 
 .opcion-btn:hover {
-  background: #e2e8f0;
-  color: #0f172a;
+  background: var(--app-hover);
+  color: var(--app-text);
 }
 
 .opcion-btn.is-active {
@@ -859,8 +952,8 @@ const imprimirMapa = () => {
 /* ── Pie fijo ── */
 .filtros-footer {
   padding: 12px 16px;
-  border-top: 1px solid rgba(15, 23, 42, 0.07);
-  background: #fff;
+  border-top: 1px solid var(--app-border);
+  background: var(--app-surface);
 }
 
 @media (max-width: 599px) {
@@ -875,6 +968,49 @@ const imprimirMapa = () => {
 </style>
 
 <style>
+.year-filter-control {
+  position: fixed;
+  top: 68px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 500;
+}
+
+/* El panel de filtros flotante sobresale unos píxeles: sin barra de scroll horizontal */
+html {
+  overflow-x: hidden;
+}
+
+.lh-tight {
+  line-height: 1.2;
+}
+
+.app-header {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.nav-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nav-item {
+  border-radius: 10px;
+  margin: 2px 8px;
+  min-height: 52px;
+}
+
+.nav-item.nav-active {
+  background: var(--q-primary);
+  color: #fff;
+}
+
+.nav-item.nav-active .q-item__label--caption {
+  color: rgba(255, 255, 255, 0.8);
+}
+
 /* Estilos de impresión para ocultar todo excepto el mapa */
 @media print {
 
