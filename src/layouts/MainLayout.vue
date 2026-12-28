@@ -770,7 +770,7 @@ const quitarChip = async (key: string) => {
     await aplicarFiltros();
     return;
   }
-  limpiarFiltro(false);
+  await limpiarFiltro(false);
 };
 
 const limpiarFormulario = () => {
@@ -785,10 +785,14 @@ const limpiarFormulario = () => {
   añoFiltro.value = null;
 };
 
-const limpiarFiltro = (notificar = true) => {
+// Limpiar vuelve al estado inicial: sin criterios y con el año por defecto aplicado
+const limpiarFiltro = async (notificar = true) => {
   limpiarFormulario();
-  filtrosAplicados.value = { ...SIN_FILTROS };
-  gisStore.limpiarFiltroDeFechas();
+  añoFiltro.value = AÑO_POR_DEFECTO;
+  gisStore.añoSeleccionado = AÑO_POR_DEFECTO;
+  gisStore.cerrarInfo();
+  await gisStore.filtrarMarcadoresPorAño(AÑO_POR_DEFECTO);
+  filtrosAplicados.value = { ...SIN_FILTROS, anio: AÑO_POR_DEFECTO };
   if (notificar) {
     $q.notify({ type: 'info', message: 'Filtros limpiados.' });
   }
