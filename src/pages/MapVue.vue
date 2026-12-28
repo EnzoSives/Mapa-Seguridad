@@ -344,7 +344,7 @@ import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
 import Cluster from 'ol/source/Cluster';
 import Text from 'ol/style/Text';
-import { createEmpty, extend, getWidth } from 'ol/extent';
+import { createEmpty, extend } from 'ol/extent';
 import Style from 'ol/style/Style';
 import Icon from 'ol/style/Icon';
 import Circle from 'ol/style/Circle';
@@ -381,6 +381,9 @@ const DISTANCIA_AGRUPAR = 40;
 const ZOOM_VISTA_GENERAL = 14;
 const ZOOM_MAXIMO_ACERCAR = 19;
 let vistaGeneral = true;
+let capaGrupos: VectorLayer<VectorSource> | null = null;
+let capaSueltos: VectorLayer<VectorSource> | null = null;
+const estilosIconos = new globalThis.Map<string, Style>();
 const fuenteGrupos = new Cluster({
   source: vectorSource,
   distance: DISTANCIA_AGRUPAR,
@@ -390,7 +393,6 @@ const estilosGrupos = new globalThis.Map<string, Style>();
 
 function estiloGrupo(feature: { get: (k: string) => unknown }): Style | Style[] | undefined {
   const puntos = feature.get('features') as Feature<Geometry>[];
-  if (puntos.length === 1 && !vistaGeneral) return puntos[0]?.getStyle() as Style;
   const etiqueta = puntos.length > 99 ? '99+' : String(puntos.length);
   let estilo = estilosGrupos.get(etiqueta);
   if (!estilo) {
@@ -595,10 +597,9 @@ const MADARIAGA_EXTENT = fromLonLat([-57.45, -37.22]).concat(
 // Carga inicial de marcadores al montar el mapa
 onMounted(async () => {
   if (mapContainer.value) {
-    const vectorLayer = new VectorLayer({
-      source: fuenteGrupos,
-      style: estiloGrupo,
-    });
+    // Vista general: capa agrupada. De cerca: capa simple, sin agrupador (mucho más liviana).
+    capaGrupos = new VectorLayer({ source: fuenteGrupos, style: estiloGrupo });
+    capaSueltos = new VectorLayer({ source: vectorSource, visible: false });
     const capaTemporal = new VectorLayer({ source: fuenteTemporal, zIndex: 10 });
 
     map = new Map({
@@ -607,7 +608,8 @@ onMounted(async () => {
         new TileLayer({
           source: new OSM(),
         }),
-        vectorLayer,
+        capaGrupos,
+        capaSueltos,
         capaTemporal,
       ],
       view: new View({
@@ -632,16 +634,11 @@ onMounted(async () => {
         // Grupo: acercar el mapa hasta separar los hechos
         const extension = createEmpty();
         puntos.forEach((p) => extend(extension, p.getGeometry()!.getExtent()));
-        if (getWidth(extension) === 0 && !vistaGeneral) {
-          // Hechos en el mismo punto exacto: no se pueden separar, se abre el último cargado
-          void gisStore.seleccionarMarcador(puntos[puntos.length - 1]!.get('id') as number);
-        } else {
-          map?.getView().fit(extension, {
-            padding: [90, 90, 90, 90],
-            maxZoom: ZOOM_MAXIMO_ACERCAR,
-            duration: 350,
-          });
-        }
+        map?.getView().fit(extension, {
+          padding: [90, 90, 90, 90],
+          maxZoom: ZOOM_MAXIMO_ACERCAR,
+          duration: 350,
+        });
       } else {
         // Solo permitir crear marcadores si tiene permisos
         if (!authStore.canCreate) {
@@ -678,8 +675,8 @@ onMounted(async () => {
       const general = (map?.getView().getZoom() ?? ZOOM_VISTA_GENERAL) <= ZOOM_VISTA_GENERAL + 0.001;
       if (general === vistaGeneral) return;
       vistaGeneral = general;
-      fuenteGrupos.setMinDistance(general ? 20 : 0);
-      fuenteGrupos.setDistance(general ? DISTANCIA_AGRUPAR : 0);
+      capaGrupos?.setVisible(general);
+      capaSueltos?.setVisible(!general);
     });
 
     map.on('pointermove', (event) => {
@@ -773,8 +770,9 @@ watch(
   () => gisStore.marcadores,
   (marcadoresNuevos) => {
     console.log('Recargando marcadores en el mapa...');
-    vectorSource.clear();
-    marcadoresNuevos.forEach(agregarMarcadorAlMapa);
+    // Se cargan de una vez: agregarlos de a uno recalculaba los grupos en cada alta
+    vectorSource.clear(true);
+    vectorSource.addFeatures(marcadoresNuevos.map(crearFeatureMarcador));
   },
   { immediate: true }
 );
@@ -806,7 +804,7 @@ function formatDisplayDate(dateValue: Date | string | undefined): string {
   }
 }
 
-function agregarMarcadorAlMapa(marcador: MarcadorSeg) {
+function crearFeatureMarcador(marcador: MarcadorSeg): Feature<Geometry> {
   const feature = new Feature({
     geometry: new Point(fromLonLat([marcador.longitud, marcador.latitud])),
     id: marcador.id,
@@ -815,13 +813,14 @@ function agregarMarcadorAlMapa(marcador: MarcadorSeg) {
   });
 
   const iconSrc = marcador.icono || defaultIcon;
-  const icon = new Icon({
-    src: iconSrc,
-    scale: ESCALA_ICONO_MARCADOR,
-  });
+  let estilo = estilosIconos.get(iconSrc);
+  if (!estilo) {
+    estilo = new Style({ image: new Icon({ src: iconSrc, scale: ESCALA_ICONO_MARCADOR }) });
+    estilosIconos.set(iconSrc, estilo);
+  }
 
-  feature.setStyle(new Style({ image: icon }));
-  vectorSource.addFeature(feature);
+  feature.setStyle(estilo);
+  return feature;
 }
 
 function abrirModal(coords: [number, number]) {
