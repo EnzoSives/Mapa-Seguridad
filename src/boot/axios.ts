@@ -14,9 +14,39 @@ declare module 'vue' {
 // good idea to move this instance creation inside of the
 // "export default () => {}" function below (which runs individually
 // for each client)
-const api = axios.create({ baseURL: 'https://api.example.com' });
+// Use Vite env var for API base URL; fallback to localhost
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:3007',
+});
 
-export default defineBoot(({ app }) => {
+// Siempre envía el token guardado (también después de recargar la página)
+api.interceptors.request.use((config) => {
+  const token = localStorage.getItem('token');
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+export default defineBoot(({ app, router }) => {
+  // Si el backend rechaza el token (vencido a las 24 hs o inválido), se cierra la sesión.
+  // El 401 del propio login (credenciales incorrectas) no cuenta.
+  api.interceptors.response.use(
+    (response) => response,
+    async (error: unknown) => {
+      if (
+        axios.isAxiosError(error) &&
+        error.response?.status === 401 &&
+        !error.config?.url?.includes('/auth/login') &&
+        localStorage.getItem('token')
+      ) {
+        const { useAuthStore } = await import('src/stores/authStore');
+        useAuthStore().logout();
+        await router.push('/login');
+      }
+      // Se re-lanza el mismo error (los catch de los stores leen error.response)
+      throw error instanceof Error ? error : new Error(String(error));
+    },
+  );
+
   // for use inside Vue files (Options API) through this.$axios and this.$api
 
   app.config.globalProperties.$axios = axios;
