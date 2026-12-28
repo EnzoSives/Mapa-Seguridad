@@ -342,6 +342,9 @@ import Feature from 'ol/Feature';
 import Point from 'ol/geom/Point';
 import VectorLayer from 'ol/layer/Vector';
 import VectorSource from 'ol/source/Vector';
+import Cluster from 'ol/source/Cluster';
+import Text from 'ol/style/Text';
+import { createEmpty, extend, getWidth } from 'ol/extent';
 import Style from 'ol/style/Style';
 import Icon from 'ol/style/Icon';
 import Circle from 'ol/style/Circle';
@@ -369,6 +372,51 @@ const iniciales = computed(() => {
 const mapContainer = ref<HTMLDivElement | null>(null);
 let map: Map | null = null;
 const vectorSource = new VectorSource();
+// Marcador provisional (el punto donde se está por registrar un hecho): va en su propia capa
+// para que nunca se agrupe con los hechos ya cargados.
+const fuenteTemporal = new VectorSource();
+// A primera vista (zoom inicial) los hechos se muestran agrupados en círculos con la cantidad,
+// aun los que quedan solos (con un "1"). Al acercar, se muestran todos como pines normales.
+const DISTANCIA_AGRUPAR = 40;
+const ZOOM_VISTA_GENERAL = 14;
+const ZOOM_MAXIMO_ACERCAR = 19;
+let vistaGeneral = true;
+const fuenteGrupos = new Cluster({
+  source: vectorSource,
+  distance: DISTANCIA_AGRUPAR,
+  minDistance: 20,
+});
+const estilosGrupos = new globalThis.Map<string, Style>();
+
+function estiloGrupo(feature: { get: (k: string) => unknown }): Style | Style[] | undefined {
+  const puntos = feature.get('features') as Feature<Geometry>[];
+  if (puntos.length === 1 && !vistaGeneral) return puntos[0]?.getStyle() as Style;
+  const etiqueta = puntos.length > 99 ? '99+' : String(puntos.length);
+  let estilo = estilosGrupos.get(etiqueta);
+  if (!estilo) {
+    estilo = new Style({
+      image: new Circle({
+        radius: 14 + etiqueta.length * 3,
+        fill: new Fill({ color: '#1565c0' }),
+        stroke: new Stroke({ color: '#ffffff', width: 2.5 }),
+      }),
+      text: new Text({
+        text: etiqueta,
+        font: '700 13px Roboto, sans-serif',
+        fill: new Fill({ color: '#ffffff' }),
+      }),
+    });
+    estilosGrupos.set(etiqueta, estilo);
+  }
+  return estilo;
+}
+
+/** Hechos que representa lo que hay bajo el cursor (uno solo, o varios si es un grupo) */
+function puntosDe(feature: Feature<Geometry>): Feature<Geometry>[] {
+  const grupo = feature.get('features') as Feature<Geometry>[] | undefined;
+  if (grupo) return grupo;
+  return feature.get('id') ? [feature] : [];
+}
 const tooltipVisible = ref(false);
 const tooltipContent = ref('');
 const tooltipPosition = ref({ x: 0, y: 0 });
@@ -548,8 +596,10 @@ const MADARIAGA_EXTENT = fromLonLat([-57.45, -37.22]).concat(
 onMounted(async () => {
   if (mapContainer.value) {
     const vectorLayer = new VectorLayer({
-      source: vectorSource,
+      source: fuenteGrupos,
+      style: estiloGrupo,
     });
+    const capaTemporal = new VectorLayer({ source: fuenteTemporal, zIndex: 10 });
 
     map = new Map({
       target: mapContainer.value,
@@ -558,6 +608,7 @@ onMounted(async () => {
           source: new OSM(),
         }),
         vectorLayer,
+        capaTemporal,
       ],
       view: new View({
         center: MADARIAGA_CENTER,
@@ -574,9 +625,23 @@ onMounted(async () => {
         (feat) => feat as Feature<Geometry>
       );
 
-      if (feature && feature.get('id')) {
-        const marcadorId = feature.get('id') as number;
-        void gisStore.seleccionarMarcador(marcadorId);
+      const puntos = feature ? puntosDe(feature) : [];
+      if (puntos.length === 1) {
+        void gisStore.seleccionarMarcador(puntos[0]!.get('id') as number);
+      } else if (puntos.length > 1) {
+        // Grupo: acercar el mapa hasta separar los hechos
+        const extension = createEmpty();
+        puntos.forEach((p) => extend(extension, p.getGeometry()!.getExtent()));
+        if (getWidth(extension) === 0 && !vistaGeneral) {
+          // Hechos en el mismo punto exacto: no se pueden separar, se abre el último cargado
+          void gisStore.seleccionarMarcador(puntos[puntos.length - 1]!.get('id') as number);
+        } else {
+          map?.getView().fit(extension, {
+            padding: [90, 90, 90, 90],
+            maxZoom: ZOOM_MAXIMO_ACERCAR,
+            duration: 350,
+          });
+        }
       } else {
         // Solo permitir crear marcadores si tiene permisos
         if (!authStore.canCreate) {
@@ -589,7 +654,7 @@ onMounted(async () => {
 
         const coords = toLonLat(event.coordinate);
         if (tempMarker.value) {
-          vectorSource.removeFeature(tempMarker.value);
+          fuenteTemporal.removeFeature(tempMarker.value);
         }
         tempMarker.value = new Feature({
           geometry: new Point(fromLonLat(coords)),
@@ -603,9 +668,18 @@ onMounted(async () => {
             }),
           })
         );
-        vectorSource.addFeature(tempMarker.value);
+        fuenteTemporal.addFeature(tempMarker.value);
         abrirModal(coords as [number, number]);
       }
+    });
+
+    // A primera vista se agrupa; al acercar, los hechos se muestran sueltos
+    map.getView().on('change:resolution', () => {
+      const general = (map?.getView().getZoom() ?? ZOOM_VISTA_GENERAL) <= ZOOM_VISTA_GENERAL + 0.001;
+      if (general === vistaGeneral) return;
+      vistaGeneral = general;
+      fuenteGrupos.setMinDistance(general ? 20 : 0);
+      fuenteGrupos.setDistance(general ? DISTANCIA_AGRUPAR : 0);
     });
 
     map.on('pointermove', (event) => {
@@ -615,11 +689,13 @@ onMounted(async () => {
           hitTolerance: 5,
         });
 
-        if (feature && feature.get('id')) {
+        const puntos = feature ? puntosDe(feature as Feature<Geometry>) : [];
+        if (puntos.length) {
           mapContainer.value.style.cursor = 'pointer';
-          tooltipContent.value = `${feature.get('nombre')} ${feature.get(
-            'apellido'
-          )}`;
+          tooltipContent.value =
+            puntos.length === 1
+              ? `${puntos[0]!.get('nombre')} ${puntos[0]!.get('apellido')}`
+              : `${puntos.length} hechos · clic para acercar`;
           if (event.originalEvent instanceof PointerEvent) {
             tooltipPosition.value = {
               x: event.originalEvent.clientX,
@@ -800,7 +876,7 @@ function cerrarModal() {
   modalVisible.value = false;
   isEditing.value = false;
   if (tempMarker.value) {
-    vectorSource.removeFeature(tempMarker.value);
+    fuenteTemporal.removeFeature(tempMarker.value);
     tempMarker.value = null;
   }
 }
